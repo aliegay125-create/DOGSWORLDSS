@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DOGS WORDS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #1a1a1a;
+            font-family: 'Press+Start+2P', cursive;
+            user-select: none;
+            touch-action: none;
+            -webkit-touch-callout: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(to bottom, #4facfe 0%, #00f2fe 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        canvas {
+            background-color: transparent;
+            display: none;
+            box-shadow: 0 0 50px rgba(0,0,0,0.3);
+            max-width: 100%;
+            max-height: 100%;
+        }
+
+        .rainbow-text {
+            background-image: linear-gradient(to left, violet, indigo, blue, green, yellow, orange, red);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: rainbow 5s linear infinite;
+            background-size: 500%;
+        }
+
+        @keyframes rainbow {
+            0% { background-position: 0% 50%; }
+            100% { background-position: 100% 50%; }
+        }
+
+        .menu-overlay {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.85);
+            color: white;
+            z-index: 100;
+        }
+
+        .btn {
+            background: #f39c12;
+            padding: 15px 30px;
+            margin: 10px;
+            cursor: pointer;
+            border: 4px solid #d35400;
+            font-size: 14px;
+            text-shadow: 2px 2px #000;
+            transition: transform 0.1s;
+        }
+        .btn:active { transform: scale(0.95); }
+
+        input {
+            background: #333;
+            border: 3px solid #f39c12;
+            color: white;
+            padding: 10px;
+            font-family: 'Press+Start+2P', cursive;
+            font-size: 10px;
+            text-align: center;
+            width: 180px;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 20px;
+            width: 100%;
+            display: none;
+            justify-content: space-between;
+            padding: 0 20px;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .health-bar-container {
+            width: 150px;
+            height: 20px;
+            background: #333;
+            border: 3px solid #fff;
+            position: relative;
+        }
+
+        .health-bar {
+            height: 100%;
+            background: #e74c3c;
+            width: 100%;
+            transition: width 0.2s;
+        }
+
+        .ulti-counter {
+            font-size: 8px;
+            color: #f1c40f;
+            margin-top: 5px;
+        }
+
+        /* MOBİL KONTROLLER */
+        #mobile-ui {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: none;
+            z-index: 150;
+        }
+
+        .joypad {
+            position: absolute;
+            bottom: 20px;
+            display: grid;
+            grid-template-areas: 
+                ". up ."
+                "left . right"
+                "ulti attack .";
+            gap: 6px;
+            pointer-events: auto;
+        }
+
+        #p1-mobile-controls { left: 15px; }
+        #p2-mobile-controls { right: 15px; }
+
+        .t-btn {
+            width: 48px;
+            height: 48px;
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-size: 14px;
+            touch-action: none;
+            user-select: none;
+        }
+
+        .t-btn:active { background: rgba(255, 255, 255, 0.5); transform: scale(0.9); }
+        .t-attack { background: rgba(231, 76, 60, 0.4); border-color: #e74c3c; grid-area: attack; font-size: 20px; }
+        
+        /* Ulti Butonu Stili */
+        .t-ulti { 
+            background: rgba(155, 89, 182, 0.2); 
+            border-color: #9b59b6; 
+            grid-area: ulti; 
+            font-size: 12px;
+            opacity: 0.3;
+            pointer-events: none;
+        }
+        .t-ulti.ready { 
+            opacity: 1; 
+            pointer-events: auto; 
+            background: rgba(155, 89, 182, 0.8);
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); box-shadow: 0 0 15px #9b59b6; }
+            100% { transform: scale(1); }
+        }
+        
+        .up { grid-area: up; }
+        .left { grid-area: left; }
+        .right { grid-area: right; }
+
+        .winner-screen {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 40px;
+            border: 8px solid #f39c12;
+            z-index: 200;
+            text-align: center;
+            color: black;
+        }
+
+        /* Durum Belirteçleri */
+        .status-container {
+            display: flex;
+            gap: 5px;
+            margin-top: 5px;
+        }
+        .status-badge {
+            font-size: 7px;
+            padding: 2px 4px;
+            border-radius: 3px;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="ui-layer">
+        <div class="flex flex-col">
+            <div id="p1-display-name" class="text-white text-[10px] mb-2">P1</div>
+            <div class="health-bar-container">
+                <div id="p1-health" class="health-bar"></div>
+            </div>
+            <div id="p1-ulti-text" class="ulti-counter">HITS: 0/5</div>
+            <div id="p1-status" class="status-container"></div>
+        </div>
+        <div class="flex flex-col items-end">
+            <div id="p2-display-name" class="text-white text-[10px] mb-2">P2</div>
+            <div class="health-bar-container">
+                <div id="p2-health" class="health-bar"></div>
+            </div>
+            <div id="p2-ulti-text" class="ulti-counter">HITS: 0/5</div>
+            <div id="p2-status" class="status-container"></div>
+        </div>
+    </div>
+
+    <div id="mobile-ui">
+        <div class="joypad" id="p1-mobile-controls">
+            <div class="t-btn up" id="m1-up">W</div>
+            <div class="t-btn left" id="m1-left">A</div>
+            <div class="t-btn right" id="m1-right">D</div>
+            <div class="t-btn t-attack" id="m1-attack">⚔</div>
+            <div class="t-btn t-ulti" id="m1-ulti">ULTI</div>
+        </div>
+        <div class="joypad" id="p2-mobile-controls">
+            <div class="t-btn up" id="m2-up">↑</div>
+            <div class="t-btn left" id="m2-left">←</div>
+            <div class="t-btn right" id="m2-right">→</div>
+            <div class="t-btn t-attack" id="m2-attack">⚔</div>
+            <div class="t-btn t-ulti" id="m2-ulti">ULTI</div>
+        </div>
+    </div>
+
+    <!-- Menü Yapısı (Aynı kaldı) -->
+    <div id="main-menu" class="menu-overlay">
+        <h1 class="text-4xl md:text-6xl mb-12 rainbow-text text-center font-bold">DOGS WORDS</h1>
+        <div class="btn" onclick="showScreen('char-select')">OYNA</div>
+        <div class="btn" onclick="showScreen('how-to')">NASIL OYNANIR?</div>
+    </div>
+
+    <div id="how-to" class="menu-overlay" style="display:none;">
+        <h2 class="text-2xl mb-6 text-blue-400">KONTROLLER</h2>
+        <div class="flex flex-col gap-4 text-[10px] text-center mb-8">
+            <p>P1: WASD + Q (Atak) | Sol Butonlar</p>
+            <p>P2: Oklar + Enter (Atak) | Sağ Butonlar</p>
+            <p>ULTI: 5 isabetli vuruş sonrası buton aktifleşir!</p>
+        </div>
+        <div class="btn" onclick="showScreen('main-menu')">GERİ</div>
+    </div>
+
+    <div id="char-select" class="menu-overlay" style="display:none;">
+        <h2 class="text-2xl mb-8">HAZIR MISIN?</h2>
+        <div class="flex flex-col md:flex-row gap-12 mb-10">
+            <div class="flex flex-col items-center gap-4">
+                <p class="text-blue-400">OYUNCU 1</p>
+                <input type="text" id="p1-input-name" value="Karamel">
+                <div class="flex gap-2">
+                    <div class="btn p1-c" id="p1-kar" onclick="sel(1,'karamel')">Karamel</div>
+                    <div class="btn p1-c" id="p1-ben" onclick="sel(1,'benekli')">Benekli</div>
+                </div>
+            </div>
+            <div class="flex flex-col items-center gap-4">
+                <p class="text-red-400">OYUNCU 2</p>
+                <input type="text" id="p2-input-name" value="Benekli">
+                <div class="flex gap-2">
+                    <div class="btn p2-c" id="p2-kar" onclick="sel(2,'karamel')">Karamel</div>
+                    <div class="btn p2-c" id="p2-ben" onclick="sel(2,'benekli')">Benekli</div>
+                </div>
+            </div>
+        </div>
+        <div class="btn w-64 text-center" onclick="startGame()">SAVAŞI BAŞLAT!</div>
+    </div>
+
+    <div id="winner-screen" class="winner-screen">
+        <h2 id="winner-text" class="text-2xl mb-8 font-bold"></h2>
+        <div class="btn" onclick="location.reload()">MENÜYE DÖN</div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    const GRAVITY = 0.5;
+    const JUMP_FORCE = -14;
+    const SPEED = 5;
+    const MAX_HEALTH = 15; // Biraz daha fazla can denge için
+
+    let gameActive = false;
+    let p1Char = 'karamel', p2Char = 'benekli';
+    let player1, player2;
+
+    const platforms = [
+        {x: 100, y: 450, w: 200, h: 40},
+        {x: 400, y: 450, w: 200, h: 40},
+        {x: 700, y: 450, w: 200, h: 40},
+        {x: 250, y: 280, w: 200, h: 40},
+        {x: 550, y: 280, w: 200, h: 40}
+    ];
+
+    function resize() {
+        canvas.width = 1000;
+        canvas.height = 600;
+    }
+    resize();
+
+    const keys = {};
+    const touchState = {
+        p1: { left: false, right: false, up: false, attack: false, ulti: false },
+        p2: { left: false, right: false, up: false, attack: false, ulti: false }
+    };
+
+    window.addEventListener('keydown', e => keys[e.code] = true);
+    window.addEventListener('keyup', e => keys[e.code] = false);
+
+    function setupTouch(id, player, action) {
+        const el = document.getElementById(id);
+        if(!el) return;
+        el.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            touchState[player][action] = true;
+        }, {passive: false});
+        el.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            touchState[player][action] = false;
+        }, {passive: false});
+    }
+
+    setupTouch('m1-up', 'p1', 'up');
+    setupTouch('m1-left', 'p1', 'left');
+    setupTouch('m1-right', 'p1', 'right');
+    setupTouch('m1-attack', 'p1', 'attack');
+    setupTouch('m1-ulti', 'p1', 'ulti');
+
+    setupTouch('m2-up', 'p2', 'up');
+    setupTouch('m2-left', 'p2', 'left');
+    setupTouch('m2-right', 'p2', 'right');
+    setupTouch('m2-attack', 'p2', 'attack');
+    setupTouch('m2-ulti', 'p2', 'ulti');
+
+    function showScreen(id) {
+        document.querySelectorAll('.menu-overlay').forEach(el => el.style.display = 'none');
+        document.getElementById(id).style.display = 'flex';
+    }
+
+    function sel(p, type) {
+        document.querySelectorAll(`.p${p}-c`).forEach(b => b.style.borderColor = '#d35400');
+        if(p===1) { p1Char = type; document.getElementById('p1-'+type.slice(0,3)).style.borderColor = '#fff'; }
+        else { p2Char = type; document.getElementById('p2-'+type.slice(0,3)).style.borderColor = '#fff'; }
+    }
+
+    function drawDog(ctx, x, y, flip, type, attackFrame, hasShield, isLocked) {
+        ctx.save();
+        ctx.translate(x, y);
+        if (flip) ctx.scale(-1, 1);
+
+        // Kalkan Görseli
+        if(hasShield) {
+            ctx.beginPath();
+            ctx.arc(0, -50, 60, 0, Math.PI*2);
+            ctx.strokeStyle = "rgba(52, 152, 219, 0.5)";
+            ctx.lineWidth = 5;
+            ctx.stroke();
+            ctx.fillStyle = "rgba(52, 152, 219, 0.1)";
+            ctx.fill();
+        }
+
+        // Kilitlenme Efekti
+        if(isLocked) {
+            ctx.fillStyle = "rgba(142, 68, 173, 0.3)";
+            ctx.fillRect(-35, -110, 70, 110);
+        }
+
+        let bodyColor = type === 'benekli' ? "#D2B48C" : "#8B4513";
+        ctx.fillStyle = bodyColor;
+        ctx.strokeStyle = "#000";
+        ctx.lineWidth = 3;
+        
+        ctx.beginPath(); ctx.roundRect(-25, -65, 50, 65, 15); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(-28, -100, 56, 45, 12); ctx.fill(); ctx.stroke();
+        
+        ctx.fillStyle = "#5D4037";
+        ctx.beginPath(); ctx.ellipse(-25, -100, 10, 20, Math.PI/6, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(25, -100, 10, 20, -Math.PI/6, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+
+        ctx.fillStyle = "white";
+        ctx.beginPath(); ctx.arc(10, -85, 6, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(22, -85, 6, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = "black";
+        ctx.beginPath(); ctx.arc(12, -85, 3, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(24, -85, 3, 0, Math.PI*2); ctx.fill();
+
+        ctx.fillStyle = "#000";
+        ctx.beginPath(); ctx.arc(16, -72, 4, 0, Math.PI*2); ctx.fill();
+
+        ctx.save();
+        ctx.translate(22, -45);
+        if(attackFrame > 0) ctx.rotate(Math.PI / 1.8);
+        else ctx.rotate(-Math.PI / 4);
+        ctx.fillStyle = "#CD7F32"; ctx.fillRect(-4, 0, 8, 12);
+        ctx.fillStyle = "#f8f8f8"; ctx.fillRect(-5, -45, 10, 45);
+        ctx.strokeRect(-5, -45, 10, 45);
+        ctx.restore();
+        
+        ctx.restore();
+    }
+
+    class Player {
+        constructor(x, y, controls, id, name, char) {
+            this.x = x; this.y = y; this.id = id; this.name = name; this.char = char;
+            this.velX = 0; this.velY = 0;
+            this.onGround = false;
+            this.controls = controls;
+            this.flip = id === 2;
+            this.health = MAX_HEALTH;
+            this.attackFrame = 0;
+            this.attackCooldown = 0;
+            
+            // Ulti ve Kombo Durumları
+            this.hitCount = 0;
+            this.ultiReady = false;
+            this.hasShield = false;
+            this.shieldTimer = 0;
+            this.comboActive = false;
+            this.comboTimer = 0;
+            this.isLocked = false;
+            this.lockTimer = 0;
+            this.freezeOnHit = false; // Benekli'nin ulti özelliği
+            this.freezeTimer = 0;
+        }
+
+        update(other) {
+            // Kilitleme kontrolü
+            if(this.lockTimer > 0) {
+                this.lockTimer--;
+                this.isLocked = true;
+                this.velX = 0;
+            } else {
+                this.isLocked = false;
+            }
+
+            const pKey = this.id === 1 ? "p1" : "p2";
+            let l = keys[this.controls.left] || touchState[pKey].left;
+            let r = keys[this.controls.right] || touchState[pKey].right;
+            let u = keys[this.controls.up] || touchState[pKey].up;
+            let a = keys[this.controls.attack] || touchState[pKey].attack;
+            let ult = keys[this.controls.ulti] || touchState[pKey].ulti;
+
+            // Hareket (Kilitli değilse)
+            if(!this.isLocked) {
+                if (l) { this.velX = -SPEED; this.flip = true; }
+                else if (r) { this.velX = SPEED; this.flip = false; }
+                else { this.velX *= 0.8; }
+
+                if (u && this.onGround) { this.velY = JUMP_FORCE; this.onGround = false; }
+            }
+
+            // Ulti Kullanımı
+            if(ult && this.ultiReady) {
+                this.activateUlti();
+            }
+
+            // Saldırı
+            if (a && this.attackCooldown === 0 && !this.isLocked) {
+                this.attackFrame = 12;
+                this.attackCooldown = 25;
+                this.checkHit(other);
+            }
+
+            // Sayaçların Güncellenmesi
+            if (this.attackFrame > 0) this.attackFrame--;
+            if (this.attackCooldown > 0) this.attackCooldown--;
+            if (this.shieldTimer > 0) { this.shieldTimer--; if(this.shieldTimer === 0) this.hasShield = false; }
+            if (this.comboTimer > 0) { this.comboTimer--; if(this.comboTimer === 0) this.comboActive = false; }
+            if (this.freezeTimer > 0) { this.freezeTimer--; if(this.freezeTimer === 0) this.freezeOnHit = false; }
+
+            this.velY += GRAVITY;
+            this.x += this.velX; this.y += this.velY;
+
+            this.onGround = false;
+            platforms.forEach(p => {
+                if (this.velY > 0 && this.x + 20 > p.x && this.x - 20 < p.x + p.w &&
+                    this.y >= p.y && this.y <= p.y + 15) {
+                    this.y = p.y; this.velY = 0; this.onGround = true;
+                }
+            });
+
+            if (this.x < 30) this.x = 30;
+            if (this.x > canvas.width - 30) this.x = canvas.width - 30;
+            if (this.y > canvas.height + 100) this.health = 0;
+            
+            this.updateUltiUI();
+        }
+
+        activateUlti() {
+            this.ultiReady = false;
+            this.hitCount = 0;
+            
+            if(this.char === 'karamel') {
+                this.hasShield = true;
+                this.shieldTimer = 19 * 60; // 19 saniye
+                this.comboActive = true;
+                this.comboTimer = 10 * 60; // 10 saniye
+            } else {
+                this.comboActive = true;
+                this.comboTimer = 20 * 60; // 20 saniye
+                this.freezeOnHit = true;
+                this.freezeTimer = 10 * 60; // 10 saniye
+            }
+            updateStatusUI();
+        }
+
+        checkHit(other) {
+            const dist = Math.abs(this.x - other.x);
+            if(dist < 85 && Math.abs(this.y - other.y) < 60) {
+                // Karamel Kombo: -2 Can
+                let damage = (this.char === 'karamel' && this.comboActive) ? 2 : 1;
+                
+                if(!other.hasShield) {
+                    other.health -= damage;
+                    // Benekli Ulti: 2sn Kilitleme
+                    if(this.char === 'benekli' && this.freezeOnHit) {
+                        other.lockTimer = 2 * 60;
+                    }
+                }
+
+                other.velX = (other.x > this.x ? 1 : -1) * 10;
+                other.velY = -4;
+                
+                this.hitCount++;
+                if(this.hitCount >= 5) {
+                    this.ultiReady = true;
+                }
+                updateUI();
+            }
+        }
+
+        updateUltiUI() {
+            const el = document.getElementById(`p${this.id}-ulti-text`);
+            const btn = document.getElementById(`m${this.id}-ulti`);
+            if(this.ultiReady) {
+                el.innerText = "ULTI READY!";
+                el.style.color = "#9b59b6";
+                if(btn) btn.classList.add('ready');
+            } else {
+                el.innerText = `HITS: ${this.hitCount}/5`;
+                el.style.color = "#f1c40f";
+                if(btn) btn.classList.remove('ready');
+            }
+        }
+
+        draw() {
+            drawDog(ctx, this.x, this.y, this.flip, this.char, this.attackFrame, this.hasShield, this.isLocked);
+        }
+    }
+
+    function updateStatusUI() {
+        [player1, player2].forEach(p => {
+            const container = document.getElementById(`p${p.id}-status`);
+            container.innerHTML = '';
+            if(p.hasShield) container.innerHTML += '<span class="status-badge bg-blue-500">SHIELD</span>';
+            if(p.comboActive) container.innerHTML += '<span class="status-badge bg-orange-500">COMBO</span>';
+            if(p.freezeOnHit) container.innerHTML += '<span class="status-badge bg-purple-500">FREEZE</span>';
+        });
+    }
+
+    function updateUI() {
+        if (!player1 || !player2) return;
+        document.getElementById('p1-health').style.width = (player1.health/MAX_HEALTH)*100 + "%";
+        document.getElementById('p2-health').style.width = (player2.health/MAX_HEALTH)*100 + "%";
+        updateStatusUI();
+    }
+
+    function startGame() {
+        document.querySelectorAll('.menu-overlay').forEach(el => el.style.display = 'none');
+        canvas.style.display = 'block';
+        document.getElementById('ui-layer').style.display = 'flex';
+        document.getElementById('mobile-ui').style.display = 'block';
+        
+        const n1 = document.getElementById('p1-input-name').value || "P1";
+        const n2 = document.getElementById('p2-input-name').value || "P2";
+        
+        document.getElementById('p1-display-name').innerText = n1.toUpperCase();
+        document.getElementById('p2-display-name').innerText = n2.toUpperCase();
+        
+        player1 = new Player(200, 400, {up:'KeyW', left:'KeyA', right:'KeyD', attack:'KeyQ', ulti:'KeyR'}, 1, n1, p1Char);
+        player2 = new Player(800, 400, {up:'ArrowUp', left:'ArrowLeft', right:'ArrowRight', attack:'Enter', ulti:'ShiftRight'}, 2, n2, p2Char);
+        
+        gameActive = true;
+        updateUI();
+        gameLoop();
+    }
+
+    function gameLoop() {
+        if(!gameActive) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        platforms.forEach(p => {
+            ctx.fillStyle = "#5d4037"; ctx.fillRect(p.x, p.y + 10, p.w, p.h - 10);
+            ctx.fillStyle = "#2e7d32"; ctx.fillRect(p.x, p.y, p.w, 10);
+            ctx.fillStyle = "#4caf50";
+            for(let i=0; i<p.w; i+=15) { ctx.beginPath(); ctx.moveTo(p.x+i, p.y); ctx.lineTo(p.x+i+7, p.y-5); ctx.lineTo(p.x+i+15, p.y); ctx.fill(); }
+        });
+
+        player1.update(player2);
+        player2.update(player1);
+        player1.draw();
+        player2.draw();
+
+        if(player1.health <= 0 || player2.health <= 0) {
+            gameActive = false;
+            document.getElementById('mobile-ui').style.display = 'none';
+            document.getElementById('winner-screen').style.display = 'block';
+            document.getElementById('winner-text').innerText = (player1.health <= 0 ? player2.name : player1.name) + " KAZANDI!";
+        } else {
+            requestAnimationFrame(gameLoop);
+        }
+    }
+
+    sel(1, 'karamel');
+    sel(2, 'benekli');
+</script>
+</body>
+</html>
